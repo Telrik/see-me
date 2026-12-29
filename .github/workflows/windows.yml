@@ -1,0 +1,38 @@
+name: Windows
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      with_models:
+        description: Download and run the nine detection models
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Test and publish the single-file build
+        run: ./scripts/build.ps1 -WithModels:($env:WITH_MODELS -eq 'true')
+        shell: pwsh
+        env:
+          WITH_MODELS: ${{ inputs.with_models }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: see-me-windows-x64
+          path: |
+            artifacts/win-x64/see-me.exe
+            artifacts/win-x64/see-me.exe.sha256
+          if-no-files-found: error
+          retention-days: 7

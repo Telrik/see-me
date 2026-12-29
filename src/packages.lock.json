@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0-windows10.0.19041": {
+      "Microsoft.NET.ILLink.Tasks": {
+        "type": "Direct",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "Q9Ipt6b/cL2Kf6bxu432xjUUccvzBcsUq/4Ki8a+ZcDvs2Vz4U4jmVzt/iOKfFooEXmiLS4NQPgp/GmOny8y/Q=="
+      },
+      "OpenCvSharp4": {
+        "type": "Direct",
+        "requested": "[4.10.0.20241108, )",
+        "resolved": "4.10.0.20241108",
+        "contentHash": "4Lw57NQzOaR0fi9et7GMWB1rpdGzGuNgXHXy45Gltvt8SizQLOGufUonNF9Z+9mo3dcwGC/mL4w5NBgJCqZdHQ=="
+      },
+      "OpenCvSharp4.Extensions": {
+        "type": "Direct",
+        "requested": "[4.10.0.20241108, )",
+        "resolved": "4.10.0.20241108",
+        "contentHash": "H7mnUi9K9CIW5D4Mj0ycxlWRWjyz6mQSdXRpN2HNVtg6vfbKEsaRflYjWDupOK47+hRDDxS2+G5Imzhb2Xk4Tw==",
+        "dependencies": {
+          "OpenCvSharp4": "4.10.0.20241108"
+        }
+      },
+      "OpenCvSharp4.runtime.win": {
+        "type": "Direct",
+        "requested": "[4.10.0.20241108, )",
+        "resolved": "4.10.0.20241108",
+        "contentHash": "0ae2dwel83tqKlAs45D3KYncoJHRzj1ArEESa6wz7FS3tYu37JDIb5yoMIZPzlkx3Gx2S1BjUrClfXbBHmVh5g=="
+      }
+    },
+    "net10.0-windows10.0.19041/win-x64": {
+      "OpenCvSharp4.runtime.win": {
+        "type": "Direct",
+        "requested": "[4.10.0.20241108, )",
+        "resolved": "4.10.0.20241108",
+        "contentHash": "0ae2dwel83tqKlAs45D3KYncoJHRzj1ArEESa6wz7FS3tYu37JDIb5yoMIZPzlkx3Gx2S1BjUrClfXbBHmVh5g=="
+      }
+    }
+  }
+}

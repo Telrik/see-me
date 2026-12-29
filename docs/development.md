@@ -1,0 +1,57 @@
+# Building See Me
+
+Use Windows x64 with PowerShell and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). The SDK feature band is pinned in [global.json](../global.json). Clone the repository into a short path to avoid native tool path limits.
+
+```powershell
+git clone https://github.com/Telrik/see-me.git
+Set-Location see-me
+.\scripts\build.ps1
+```
+
+The script restores locked NuGet packages, runs the tests, publishes a self-contained Windows executable and checks that it can load the embedded resources and OpenCV. It writes `artifacts\win-x64\see-me.exe` and `see-me.exe.sha256`. The program extracts its native OpenCV library into the .NET bundle cache on first launch.
+
+### Testing
+
+```powershell
+# Include the model integration test, with a separate 120 MB cache
+.\scripts\build.ps1 -WithModels
+
+# Run the test suite without publishing
+dotnet test tests\SeeMe.Tests.csproj -c Release
+
+# Recreate the screenshot using an offline WinForms preview
+$env:SEE_ME_SCREENSHOT = Join-Path $PWD 'docs\dashboard.png'
+dotnet test tests\SeeMe.Tests.csproj -c Release --filter DashboardRenders
+Remove-Item Env:\SEE_ME_SCREENSHOT
+```
+
+By default one integration test is skipped. With `-WithModels`, it checks all nine model files, loads the OpenCV detectors and runs the neural networks on generated input. The test suite does not need a camera, a logged-in media player or a laptop lid. The Windows workflow can also run this check manually with **with_models** enabled.
+
+For a hardware check, test pause and resume in a player that exposes Windows media controls. Verify manual pause, camera switching, laptop lid recovery, and stopping from the main window. Check the activity log after disconnecting and reconnecting the webcam.
+
+### Where to work
+
+| Area | Source |
+| --- | --- |
+| Window, tray and preferences | [MainForm](../src/MainForm.cs), [Material controls](../src/MainForm.M3.cs), [Preferences](../src/Preferences.cs) |
+| Camera lifetime and reconnects | [Session](../src/MainForm.Session.cs), [MJPEG reader](../src/MjpgCamera.cs), [JPEG validation](../src/JpegCheck.cs) |
+| Presence and gesture detection | [Capture loop](../src/MainForm.Capture.cs), [Vision](../src/MainForm.Vision.cs), [Detection models](../src/DetectionModels.cs) |
+| Model checks and downloads | [Model list](../src/Models.cs), [Model store](../src/ModelStore.cs) |
+| Media timing and Windows integration | [Media policy](../src/MediaPolicy.cs), [Media sessions](../src/MainForm.Media.cs), [Laptop lid](../src/MainForm.Lid.cs) |
+
+The capture worker owns the native camera handles and releases them after its loop exits. A new session waits for cleanup. Only one preview bitmap can be waiting for the UI. In the tray, the default path skips preview conversion, pose estimation and gesture detection. Shorter sampling intervals confirm a possible absence.
+
+### Optional settings for developers
+
+Set environment variables before launching the executable. The application uses its own defaults if no overrides are set.
+
+| Variable | Effect |
+| --- | --- |
+| `SEE_ME_VISIBLE_MS`, `SEE_ME_HIDDEN_MS` | Sampling interval in milliseconds, normally 1000. Values are clamped to 50–5000. |
+| `SEE_ME_CAM_W`, `SEE_ME_CAM_H` | Preferred camera size, normally 1280 × 720. |
+| `SEE_ME_CAM_FPS` | Request a specific frame rate from the DirectShow fallback. |
+| `SEE_ME_CAM_YUY2=1` | Leave the fallback camera format at the driver default instead of requesting MJPEG. |
+| `SEE_ME_GPU=1` or `2` | Request OpenCL or OpenCL FP16 for face and body detection. Device support varies. |
+| `SEE_ME_LOG=1` | Write local diagnostics. See [Privacy](../PRIVACY.md) before sharing anything. |
+
+When updating models, verify the upstream file and update its byte count and SHA-256 digest in `Models.cs`. Run the integration test with an empty test cache before publishing.

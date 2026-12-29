@@ -1,0 +1,60 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <AssemblyName>see-me</AssemblyName>
+    <RootNamespace>SeeMe</RootNamespace>
+    <ApplicationIcon>see-me.ico</ApplicationIcon>
+
+    <!-- one see-me.exe: OpenCV's native DLLs ride inside it and unpack to %TEMP% on start -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Product>See Me</Product>
+    <Authors>Telrik</Authors>
+    <RepositoryUrl>https://github.com/Telrik/see-me</RepositoryUrl>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Copyright>Copyright (c) 2026 See Me contributors</Copyright>
+    <Version>1.0.0</Version>
+    <Description>Pause media when you step away and resume when you return.</Description>
+    <SelfContained>true</SelfContained>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="OpenCvSharp4" Version="4.10.0.20241108" />
+    <PackageReference Include="OpenCvSharp4.runtime.win" Version="4.10.0.20241108" />
+    <PackageReference Include="OpenCvSharp4.Extensions" Version="4.10.0.20241108" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- built into the exe, so nothing has to sit next to it -->
+    <EmbeddedResource Include="see-me.ico" LogicalName="see-me.ico" />
+    <EmbeddedResource Include="MaterialIcons-Regular.ttf" LogicalName="MaterialIcons-Regular.ttf" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="SeeMe.Tests" />
+    <EmbeddedResource Include="..\LICENSE" LogicalName="Notices.MIT.txt" />
+    <EmbeddedResource Include="..\notices\*.txt" LogicalName="Notices.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- Camera input uses Media Foundation or DirectShow. Do not ship the
+       optional FFmpeg file and network video backend. -->
+  <Target Name="RemoveUnusedVideoBackend" AfterTargets="PrepareForBundle">
+    <ItemGroup>
+      <FilesToBundle Remove="@(FilesToBundle)"
+          Condition="$([System.String]::Copy('%(FilesToBundle.Filename)').StartsWith('opencv_videoio_ffmpeg'))" />
+    </ItemGroup>
+  </Target>
+</Project>

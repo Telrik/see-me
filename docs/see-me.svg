@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 268" width="1120" height="268" role="img" aria-labelledby="title desc">
+  <title id="title">See Me</title>
+  <desc id="desc">Windows media control using local camera presence detection</desc>
+  <defs>
+    <radialGradient id="sky" cx="80%" cy="50%" r="70%">
+      <stop stop-color="#36377e"/><stop offset=".58" stop-color="#1c1d3d"/><stop offset="1" stop-color="#121318"/>
+    </radialGradient>
+    <linearGradient id="lens" x2=".18" y2="1">
+      <stop stop-color="#9297ff"/><stop offset=".55" stop-color="#565ee8"/><stop offset="1" stop-color="#3639b5"/>
+    </linearGradient>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#b2b5ff" opacity=".16"/>
+    </pattern>
+  </defs>
+  <rect width="1120" height="268" rx="24" fill="url(#sky)"/>
+  <path d="M610 1h480q29 0 29 29v208q0 29-29 29H610Z" fill="url(#dots)"/>
+  <g transform="translate(871 134)" fill="none">
+    <g stroke="#a2a8ff" opacity=".22">
+      <circle r="208"/><circle r="165"/><circle r="121"/><circle r="87"/>
+    </g>
+    <g stroke="#c4c7ff" stroke-width="3" stroke-linecap="round">
+      <path d="M-121 0a121 121 0 0 1 56-102M121 0a121 121 0 0 1-56 102"/>
+    </g>
+    <circle cx="-121" cy="0" r="5" fill="#d7dbff"/><circle cx="121" cy="0" r="5" fill="#d7dbff"/>
+    <rect x="-66" y="-66" width="132" height="132" rx="34" fill="url(#lens)" stroke="#b4b8ff" stroke-opacity=".6"/>
+    <g stroke="white" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-39-18v-9q0-12 12-12h10m34 0h10q12 0 12 12v9m0 36v9q0 12-12 12H17m-34 0h-10q-12 0-12-12v-9"/>
+      <path d="M-31 0Q0-36 31 0Q0 36-31 0Z" fill="white" stroke-width="2"/>
+    </g>
+    <circle r="12" fill="#4f55dc"/><path d="M-3-6 6 0-3 6Z" fill="white"/>
+  </g>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <circle cx="63" cy="59" r="5" fill="#7adb9a"/>
+    <text x="80" y="64" fill="#bfc2ff" font-size="14" font-weight="600" letter-spacing="3">WINDOWS  /  LOCAL VISION</text>
+    <text x="54" y="149" font-weight="700" font-size="82" letter-spacing="-3.5" fill="#f6f7ff">See Me</text>
+    <text x="59" y="204" font-size="25" fill="#ced0e0">Step away to pause. Come back to play.</text>
+  </g>
+</svg>

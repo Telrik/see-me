@@ -1,0 +1,27 @@
+# Never publish the camera workspace, per-user settings or models.
+data/
+snaps/
+*.csv
+*.wav
+*.jpg
+*.jpeg
+empty_ref.png
+*.onnx
+*.weights
+*.caffemodel
+*.tmp
+*.log
+*.user
+*.suo
+.env*
+.vs/
+.idea/
+[Bb]in/
+[Oo]bj/
+artifacts/
+dist/
+TestResults/
+*.exe
+*.dll
+*.pdb
+*.zip
