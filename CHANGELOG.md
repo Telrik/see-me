@@ -1,5 +1,9 @@
 # Release notes
 
+## 1.1.4
+
+- Wait for 1.5 seconds of continuous absence before pausing so brief obstructions do not interrupt playback. Resume still requires four continuous seconds in view.
+
 ## 1.1.3
 
 - Pause on the first valid frame without a face or body after someone has been seen. Check about four times per second while playing.

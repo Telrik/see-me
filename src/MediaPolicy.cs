@@ -5,19 +5,21 @@ internal enum MediaAction { None, Pause, Resume }
 // One observation per camera sample. The UI refresh timer never advances a visit.
 internal sealed class MediaPolicy
 {
+    const int PauseMs = 1500;
     const int ResumeMs = 4000;
     public const int MaxSampleGapMs = 1000;
     bool _seen;
-    long? _returnedAt;
-    long _lastReturnSample;
+    // Only one transition can be pending: absence while playing, or return while paused.
+    long? _streakStart;
+    long _lastSample;
     public bool Paused { get; private set; }
-    public bool ConfirmingReturn => _returnedAt.HasValue;
+    public bool ConfirmingReturn => Paused && _streakStart.HasValue;
 
     public MediaAction Observe(long now, bool available, bool present, bool playing)
     {
         if (!available)
         {
-            _returnedAt = null;
+            _streakStart = null;
             return MediaAction.None;
         }
         // Manual playback takes priority until the next visit.
@@ -27,24 +29,28 @@ internal sealed class MediaPolicy
             _seen = present;
             return MediaAction.None;
         }
-        if (present)
+        if (present) _seen = true;
+        bool leaving = !Paused && playing && _seen && !present;
+        bool returning = Paused && present;
+        if (!leaving && !returning)
         {
-            _seen = true;
-            if (!Paused) return MediaAction.None;
-            if (_returnedAt == null || now - _lastReturnSample > MaxSampleGapMs || now < _lastReturnSample)
-                _returnedAt = now;
-            _lastReturnSample = now;
-            if (now - _returnedAt.Value < ResumeMs) return MediaAction.None;
+            _streakStart = null;
+            return MediaAction.None;
+        }
+        if (_streakStart == null || now < _lastSample || now - _lastSample > MaxSampleGapMs)
+            _streakStart = now;
+        _lastSample = now;
+        if (now - _streakStart.Value < (returning ? ResumeMs : PauseMs)) return MediaAction.None;
+        if (returning)
+        {
             ResetPause();
             return MediaAction.Resume;
         }
-        _returnedAt = null;
-        if (!_seen || Paused || !playing) return MediaAction.None;
         MarkPaused();
         return MediaAction.Pause;
     }
 
-    public void MarkPaused() { Paused = true; _returnedAt = null; }
-    public void ResetPause() { Paused = false; _returnedAt = null; }
-    public void ResetCamera() { _seen = false; _returnedAt = null; }
+    public void MarkPaused() { Paused = true; _streakStart = null; }
+    public void ResetPause() { Paused = false; _streakStart = null; }
+    public void ResetCamera() { _seen = false; _streakStart = null; }
 }

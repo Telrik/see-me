@@ -41,7 +41,7 @@ For a hardware check, test pause and resume in a player that exposes Windows med
 
 The capture worker owns the native camera handles and releases them after its loop exits. A new session waits for cleanup. Only one preview bitmap can be waiting for the UI. In the tray, the default path skips preview conversion, pose estimation and gesture detection.
 
-During playback and return confirmation, the worker targets a sample every 250 ms or the configured interval if shorter. Every empty face result gets a body check. A valid empty sample pauses active playback once the camera has seen a person. Resume requires positive samples spanning at least 4 seconds on the monotonic clock. An empty sample, failed read, camera switch or gap over 1 second resets the streak. Preview holds and background occupancy never advance the media timer.
+During playback and return confirmation, the worker targets a sample every 250 ms or the configured interval if shorter. Every empty face result gets a body check. After seeing a person, See Me requires 1.5 seconds of consecutive empty samples to pause active playback. Resume requires at least 4 seconds of consecutive positive samples. Both timers use the monotonic clock and restart on a change in detection, a failed read, a camera switch or a gap over 1 second. Preview holds and background occupancy never advance the media timer.
 
 ### Inference and fallback
 
