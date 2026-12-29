@@ -18,6 +18,15 @@ public sealed class ModelTestAttribute : FactAttribute
 
 public sealed class ModelIntegrationTests
 {
+    [Fact]
+    public void UnusedModelsNeverOpenFilesOnStartupOrCleanup()
+    {
+        using var models = new DetectionModels(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()), 0);
+        models.ReleaseIdle(false, Environment.TickCount64);
+        Assert.Equal("pending", models.Presence.FaceBackend);
+        Assert.Equal("pending", models.Presence.PersonBackend);
+    }
+
     [ModelTest]
     public async Task LoadModelsAndProcessSyntheticFrame()
     {
@@ -25,7 +34,7 @@ public sealed class ModelIntegrationTests
         using var client = new HttpClient();
         var store = new ModelStore(path, client);
         foreach (var model in Models.All) await store.EnsureAsync(model, default);
-        using var models = DetectionModels.Load(path);
+        using var models = new DetectionModels(path, device: null);
         using var image = new Mat(360, 640, MatType.CV_8UC3, Scalar.All(114));
         using var faceBlob = CvDnn.BlobFromImage(image, 1, new OpenCvSharp.Size(640, 360));
         models.Face.SetInput(faceBlob);
@@ -47,6 +56,24 @@ public sealed class ModelIntegrationTests
         using var poses = new NetOutputs(models.Pose, models.PoseOutputs);
         Assert.Contains(poses.Values, mat => mat.Total() == 63);
 
+        var hand = models.Hand;
+        var pose = models.Pose;
+        var profile = models.Profile;
+        var facemark = models.Facemark;
+        var faceNet = models.Face;
+        var bodyNet = models.Person;
+        models.ReleaseIdle(true, long.MaxValue);
+        Assert.False(hand.IsDisposed || pose.IsDisposed || profile.IsDisposed || facemark.IsDisposed);
+        models.ReleaseIdle(false, long.MaxValue);
+        Assert.True(hand.IsDisposed && pose.IsDisposed && profile.IsDisposed && facemark.IsDisposed);
+        Assert.Same(faceNet, models.Face);
+        Assert.Same(bodyNet, models.Person);
+        Assert.NotSame(hand, models.Hand);
+        Assert.NotSame(pose, models.Pose);
+        Assert.NotSame(profile, models.Profile);
+        Assert.NotSame(facemark, models.Facemark);
+        models.ReleaseIdle(false, long.MaxValue);
+
         // Exercise the embedded graphs without requiring a GPU on CI.
         CheckProvider(models, path, -1, "ONNX CPU");
         if (Environment.GetEnvironmentVariable("SEE_ME_INFERENCE") == "directml")
@@ -59,8 +86,9 @@ public sealed class ModelIntegrationTests
 
     static void CheckProvider(DetectionModels models, string path, int device, string expected)
     {
-        using var accelerated = new PresenceDetector(models, path, device);
-        using var baseline = new PresenceDetector(models, path, null);
+        using var active = new DetectionModels(path, device);
+        var accelerated = active.Presence;
+        var baseline = models.Presence;
         foreach (int height in new[] { 360, 480, 360 })
         {
             using var frame = new Mat(height, 640, MatType.CV_8UC3, new Scalar(24, 180, 125));
@@ -73,6 +101,15 @@ public sealed class ModelIntegrationTests
                 Compare(person, accelerated.People(frame));
                 Assert.Equal(expected, accelerated.FaceBackend);
                 Assert.Equal(expected, accelerated.PersonBackend);
+                if (pass == 0)
+                {
+                    var faceRef = active.Face;
+                    var bodyRef = active.Person;
+                    active.ReleaseIdle(false, Environment.TickCount64);
+                    Assert.False(faceRef.IsDisposed || bodyRef.IsDisposed);
+                    active.ReleaseIdle(false, long.MaxValue);
+                    Assert.True(faceRef.IsDisposed && bodyRef.IsDisposed);
+                }
             }
         }
 

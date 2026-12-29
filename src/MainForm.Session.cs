@@ -5,9 +5,8 @@ namespace SeeMe;
 
 public sealed partial class MainForm
 {
-    async Task LoadModelsAsync(CancellationToken token)
+    async Task PrepareCaptureAsync(CancellationToken token)
     {
-        if (_models != null) return;
         Cv2.SetNumThreads(Math.Min(4, Environment.ProcessorCount));
         EnsureSounds();
         foreach (var model in Models.All)
@@ -16,11 +15,7 @@ public sealed partial class MainForm
             _video.Invalidate();
             await ModelStore.Default.EnsureAsync(model, token);
         }
-        _video.Placeholder = "Loading detection models…";
-        _video.Invalidate();
-        var loaded = await Task.Run(() => DetectionModels.Load(AppPaths.Data), token);
-        if (token.IsCancellationRequested) { loaded.Dispose(); return; }
-        _models = loaded;
+        if (_smtc != null || token.IsCancellationRequested) return;
         try { _smtc = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync(); }
         catch { _mediaLog.Add("Windows media sessions unavailable", SideColor); }
     }
@@ -77,7 +72,7 @@ public sealed partial class MainForm
         try
         {
             await _cleanup.WaitAsync(TimeSpan.FromSeconds(5), token);
-            await LoadModelsAsync(token);
+            await PrepareCaptureAsync(token);
             token.ThrowIfCancellationRequested();
             if (_lidOpen == 0) { _lidStopped = true; return; }
             _video.Placeholder = "Opening camera…";

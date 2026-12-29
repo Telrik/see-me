@@ -1,5 +1,11 @@
 # Release notes
 
+## 1.1.2
+
+- Load gesture, side-profile and landmark models only when the dashboard needs them. Returning to the tray releases them.
+- Release idle OpenCV reference networks between accelerated checks. CPU detection and fallback retain the networks they need.
+- Free detector sessions when capture stops, including on camera changes. Detection thresholds, model weights and the verification schedule are unchanged.
+
 ## 1.1.1
 
 - Open See Me in the tray at Windows sign-in by default. The tray menu has a separate **Start with Windows** checkbox.

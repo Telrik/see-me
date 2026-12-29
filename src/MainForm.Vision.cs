@@ -18,15 +18,15 @@ public sealed partial class MainForm
     static Rect Scale(Rect r, float s) =>
         new((int)(r.X * s), (int)(r.Y * s), (int)(r.Width * s), (int)(r.Height * s));
 
-    Gesture DetectHandGesture(Mat bgr, Mat frame, int w, int h, float scale)
+    Gesture DetectHandGesture(DetectionModels models, Mat bgr, Mat frame, int w, int h, float scale)
     {
         _handSeen = false;
         try
         {
             using var blob = OpenCvSharp.Dnn.CvDnn.BlobFromImage(
                 bgr, 1 / 255.0, new OpenCvSharp.Size(256, 256), new Scalar(), true, false);
-            _models!.Hand.SetInput(blob);
-            using var outputs = new NetOutputs(_models!.Hand, _models.HandOutputs);
+            models.Hand.SetInput(blob);
+            using var outputs = new NetOutputs(models.Hand, models.HandOutputs);
 
             var boxes = new List<Rect>();
             var confs = new List<float>();
@@ -50,7 +50,7 @@ public sealed partial class MainForm
             if (box.Width < 22 || box.Height < 22) return Gesture.None;
             _handSeen = true;
             Cv2.Rectangle(frame, Scale(box, scale), new Scalar(80, 220, 80), 2);   // debug: hand box
-            return ClassifyHandPose(bgr, box, frame, scale);
+            return ClassifyHandPose(models, bgr, box, frame, scale);
         }
         catch { return Gesture.None; }
     }
@@ -64,7 +64,7 @@ public sealed partial class MainForm
             if (confs[i] > top) { top = confs[i]; best = i; }
     }
 
-    Gesture ClassifyHandPose(Mat bgr, Rect box, Mat frame, float scale)
+    Gesture ClassifyHandPose(DetectionModels models, Mat bgr, Rect box, Mat frame, float scale)
     {
         try
         {
@@ -82,8 +82,8 @@ public sealed partial class MainForm
             using var imgF = new Mat();
             resized.ConvertTo(imgF, MatType.CV_32FC3, 1 / 255.0);
             using var blob = imgF.Reshape(1, new[] { 1, 224, 224, 3 });   // HWC → [1,H,W,C]
-            _models!.Pose.SetInput(blob);
-            using var outputs = new NetOutputs(_models!.Pose, _models.PoseOutputs);
+            models.Pose.SetInput(blob);
+            using var outputs = new NetOutputs(models.Pose, models.PoseOutputs);
 
             float[]? bestLm = null; float bestMax = -1;
             foreach (var o in outputs.Values)

@@ -29,8 +29,10 @@ internal sealed class PresenceDetector(DetectionModels models, string directory,
 
     public static int Level(float score) => score >= BodyAcquire ? 2 : score >= BodyMaintain ? 1 : 0;
     string Backend => device == -1 ? "ONNX CPU" : $"DirectML {device}";
-    public string FaceBackend => !_faces.Enabled ? "OpenCV" : _face == null ? "pending" : Backend;
-    public string PersonBackend => !_persons.Enabled ? "OpenCV" : _person == null ? "pending" : Backend;
+    internal bool FaceAccelerated => _native && _faces.Enabled && _face != null;
+    internal bool PersonAccelerated => _persons.Enabled && _person != null;
+    public string FaceBackend => !_native || !_faces.Enabled ? "OpenCV" : FaceAccelerated ? Backend : "pending";
+    public string PersonBackend => !_persons.Enabled ? "OpenCV" : PersonAccelerated ? Backend : "pending";
 
     // Caffe uses BGR. OpenCvSharp's default channel swap changes face decisions.
     internal static Mat FaceInput(Mat bgr, OpenCvSharp.Size size) =>

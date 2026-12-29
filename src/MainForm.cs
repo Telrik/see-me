@@ -163,7 +163,12 @@ public sealed partial class MainForm : Form
         _tray.DoubleClick += (_, _) => RestoreFromTray();
     }
 
-    void HideToTray() { _uiVisible = false; Hide(); }
+    void HideToTray()
+    {
+        _uiVisible = false;
+        Hide();
+        if (!_savePhotos) ShowFrame(null);
+    }
     internal void RestoreFromTray()
     {
         if (InvokeRequired) { BeginInvoke(RestoreFromTray); return; }
@@ -211,8 +216,6 @@ public sealed partial class MainForm : Form
         _tray.ContextMenuStrip?.Dispose();
         _tray.Icon?.Dispose();
         _tray.Dispose();
-        var models = _models;
-        if (models != null) _ = _cleanup.ContinueWith(_ => models.Dispose(), TaskScheduler.Default);
     }
     static Icon LoadAppIcon(int size = 0)
     {

@@ -63,7 +63,6 @@ public sealed partial class MainForm
 
     long _learnEmptyDeadline;
     volatile bool _running;
-    DetectionModels? _models;
     CancellationTokenSource? _cts;
     Task _cleanup = Task.CompletedTask;
     Task? _worker;
@@ -102,7 +101,8 @@ public sealed partial class MainForm
         using var frame = new Mat();
         using var small = new Mat();
         using var gray = new Mat();
-        var detector = _models!.Presence;
+        using var models = DetectionModels.Load(AppPaths.Data);
+        var detector = models.Presence;
         using var detection = new DetectionFrame(detector.Faces, detector.People);
         var schedule = new CaptureSchedule(_hiddenMs, _visibleMs);
         bool previousFull = false;
@@ -150,6 +150,7 @@ public sealed partial class MainForm
         while (!token.IsCancellationRequested && _running)
         {
             bool full = _uiVisible;
+            models.ReleaseIdle(full, Environment.TickCount64);
             var (period, freshnessPeriod, confirming) = schedule.Next(full, _absentLooks);
             _periodMs = freshnessPeriod;
             bool slow = period >= 500;    // a look a second: every detector can run on every look
@@ -327,7 +328,7 @@ public sealed partial class MainForm
 
             // hand-gesture detection — a UI readout only, so skip it entirely in the tray
             if (!full || covered) { gesture = Gesture.None; _handSeen = false; }
-            else if (gFrame++ % (slow ? 1 : 3) == 0) gesture = DetectHandGesture(small, frame, detW, detH, scale);
+            else if (gFrame++ % (slow ? 1 : 3) == 0) gesture = DetectHandGesture(models, small, frame, detW, detH, scale);
             _gesture = (int)gesture;
 
             string text; Color color; bool haveAngles = false;
@@ -349,7 +350,7 @@ public sealed partial class MainForm
                     for (int i = 0; i < faces.Length; i++)
                         facesMat.Set(i, 0, new Vec4i(faces[i].X, faces[i].Y, faces[i].Width, faces[i].Height));
 
-                    bool fitted = _models!.Facemark.Fit(gray, facesMat, out Point2f[][] landmarks);
+                    bool fitted = models.Facemark.Fit(gray, facesMat, out Point2f[][] landmarks);
 
                     for (int i = 0; i < faces.Length; i++)
                     {
@@ -427,13 +428,13 @@ public sealed partial class MainForm
                 if (full && !covered)
                 {
                     var minFace = new OpenCvSharp.Size(detW / 10, detH / 10);
-                    Rect[] pr = _models!.Profile.DetectMultiScale(gray, 1.1, 7, HaarDetectionTypes.ScaleImage, minFace);
+                    Rect[] pr = models.Profile.DetectMultiScale(gray, 1.1, 7, HaarDetectionTypes.ScaleImage, minFace);
                     if (pr.Length > 0) { side = pr[0]; sideFound = true; }
                     else
                     {
                         using var gf = new Mat();
                         Cv2.Flip(gray, gf, FlipMode.Y);
-                        Rect[] pl = _models!.Profile.DetectMultiScale(gf, 1.1, 7, HaarDetectionTypes.ScaleImage, minFace);
+                        Rect[] pl = models.Profile.DetectMultiScale(gf, 1.1, 7, HaarDetectionTypes.ScaleImage, minFace);
                         if (pl.Length > 0)
                         {
                             var r0 = pl[0];

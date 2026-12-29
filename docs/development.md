@@ -45,7 +45,9 @@ The capture worker owns the native camera handles and releases them after its lo
 
 The [presence detector](../src/PresenceDetector.cs) keeps the BGR face input at 640 pixels wide and the RGB person input at 416 × 416 after letterboxing. It reads FP32 weights directly from the original Caffe and Darknet files. The [SSD decoder](../src/FaceInference.cs) uses OpenCV for prior boxes and non-maximum suppression. The [YOLO decoder](../src/PersonInference.cs) keeps the original Region score calculation.
 
-The [guard](../src/InferenceGuard.cs) checks the first result and repeats the check every 120 runs or sooner near a decision boundary. It uses the original OpenCV result on those frames. A different detection level, a different box count, a coordinate difference over one pixel or a score difference over 0.001 disables acceleration for that detector until restart.
+The [guard](../src/InferenceGuard.cs) checks the first result and repeats the check every 120 runs or sooner near a decision boundary. It uses the original OpenCV result on those frames. A different detection level, a different box count, a coordinate difference over one pixel or a score difference over 0.001 disables acceleration for that detector for the rest of the capture session.
+
+The capture worker owns the [detection models](../src/DetectionModels.cs). It loads hand, pose, face landmark and side-profile models on first use and releases them when the dashboard is hidden. After two seconds without a reference check, an accelerated detector drops its OpenCV network. The next check reloads it from the local model cache. OpenCV fallback and CPU-only detection keep active networks resident. Stopping the camera disposes all detector sessions before another capture worker starts.
 
 The [frame cache](../src/DetectionFrame.cs) reuses network results for byte-identical images. The existing low-motion filter in tray mode still refreshes after five seconds. Movement after an extended absence triggers up to four extra looks at 250 ms intervals. Media decisions keep the original pause and resume timers.
 
