@@ -56,17 +56,18 @@ internal static class Program
             catch { return 1; }
         }
 
+        bool tray = args.Contains(WindowsStartup.TrayArgument, StringComparer.OrdinalIgnoreCase);
         using var mutex = new Mutex(true, @"Local\SeeMe.Instance", out bool created);
         if (!created)
         {
-            if (EventWaitHandle.TryOpenExisting(ShowEvent, out var existing))
+            if (!tray && EventWaitHandle.TryOpenExisting(ShowEvent, out var existing))
                 using (existing) existing.Set();
             return 0;
         }
 
         using var show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEvent);
         Directory.CreateDirectory(AppPaths.Data);
-        using var window = new MainForm();
+        using var window = new MainForm(preview: false, startInTray: tray);
         var registration = ThreadPool.RegisterWaitForSingleObject(show, (_, _) =>
         {
             try { window.BeginInvoke(window.RestoreFromTray); }

@@ -1,5 +1,10 @@
 # Release notes
 
+## 1.1.1
+
+- Open See Me in the tray at Windows sign-in by default. The tray menu has a separate **Start with Windows** checkbox.
+- Preserve the user's choice after startup is turned off or its entry is removed. Starting the camera still requires a separate opt-in.
+
 ## 1.1.0
 
 - Run face and person detection on a DirectML adapter through ONNX Runtime. Both detectors keep the original weights, input sizes and decision thresholds.

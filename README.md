@@ -46,6 +46,8 @@ See Me tries DirectML for face and person detection. The **Activity** log shows 
 
 ## Controls and privacy
 
+**Start with Windows** is enabled by default. The first launch registers See Me to open in the tray when you sign in. Right-click the tray icon to turn it off. If you move the EXE, turn it off first and enable it again from the new location.
+
 The camera starts **off** on first launch. Right-click the tray icon to enable any of these optional features.
 
 - Start the camera in the tray when you open See Me.

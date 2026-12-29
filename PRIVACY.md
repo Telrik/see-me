@@ -2,6 +2,10 @@
 
 See Me runs detection on your PC. It does not identify people by name, upload frames, record microphone audio or send usage analytics. Other people in the frame can count as present.
 
+## Windows sign-in
+
+**Start with Windows** defaults to on for the current account. The first launch registers the quoted path to the EXE with the `--tray` argument as `SeeMe` in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. Turning it off in the tray removes this entry. The `StartupInitialized` marker under `HKCU\Software\SeeMe` keeps the default from being applied again. These registry settings are independent of camera permission and the data folder.
+
 ## When the camera runs
 
 On first launch the window lists available cameras. **Start** opens the selected camera after the model files are ready. If you enable **Start camera in tray on launch**, opening See Me starts that process automatically. Minimizing or closing the window leaves it running in the tray. Use **Stop** or **Exit See Me** to release the camera.
@@ -21,7 +25,7 @@ See Me uses `%LOCALAPPDATA%\SeeMe` for the current Windows account.
 | `pause.wav`, `resume.wav` | Local notification sounds are generated at setup. |
 | `lid_muted.txt`, `lid_paused.txt` | Pending laptop-lid actions are recorded for recovery. Device identifiers can appear here. |
 
-Event photos and diagnostic logs have no automatic expiry. Turning the options off prevents new files and leaves earlier ones in place. Exit See Me before deleting files. Delete the entire folder to reset the app, including its cached models. Open the laptop lid before resetting so See Me can restore sound.
+Event photos and diagnostic logs have no automatic expiry. Turning the options off prevents new files and leaves earlier ones in place. Exit See Me before deleting files. Delete the entire folder to reset the camera preferences and cached models. Turn off **Start with Windows** before deleting the EXE. Open the laptop lid before resetting so See Me can restore sound.
 
 ## Network and Windows controls
 

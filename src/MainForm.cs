@@ -43,7 +43,7 @@ public sealed partial class MainForm : Form
 
     public MainForm() : this(false) { }
 
-    internal MainForm(bool preview)
+    internal MainForm(bool preview, bool startInTray = false)
     {
         _preview = preview;
         _prefs = preview ? new() : Preferences.Load(SettingsPath);
@@ -76,15 +76,20 @@ public sealed partial class MainForm : Form
             return;
         }
 
+        bool hideAtLaunch = startInTray || _prefs.StartCamera;
+        if (hideAtLaunch)
+        {
+            ShowInTaskbar = false;
+            WindowState = FormWindowState.Minimized;
+        }
         SetUpTray();
         foreach (var camera in MjpgCamera.ListCameras()) _cameraBox.Items.Add(camera);
         if (_cameraBox.Items.Count == 0) _cameraBox.Items.Add("Default camera");
         _cameraBox.SelectedIndex = 0;
         Shown += async (_, _) =>
         {
-            if (!_prefs.StartCamera) return;
-            HideToTray();
-            await ToggleAsync();
+            if (hideAtLaunch) HideToTray();
+            if (_prefs.StartCamera) await ToggleAsync();
         };
         Resize += (_, _) => { if (WindowState == FormWindowState.Minimized) HideToTray(); };
         FormClosing += OnClosing;
@@ -99,6 +104,36 @@ public sealed partial class MainForm : Form
         catch (Exception ex) { _log.Add("Settings not saved — " + ex.Message, AwayColor); }
     }
 
+    void AddStartupOption(ContextMenuStrip menu)
+    {
+        var startup = new WindowsStartup(Microsoft.Win32.Registry.CurrentUser, Application.ExecutablePath);
+        var item = new ToolStripMenuItem("Start with Windows");
+        void RefreshCheck()
+        {
+            try
+            {
+                item.Checked = startup.IsEnabled();
+                item.Enabled = true;
+                item.ToolTipText = "Open See Me in the tray when you sign in.";
+            }
+            catch (Exception ex)
+            {
+                item.Enabled = item.Checked = false;
+                item.ToolTipText = ex.Message;
+            }
+        }
+        try { startup.Initialize(); }
+        catch (Exception ex) { _log.Add("Windows startup unavailable — " + ex.Message, AwayColor); }
+        menu.Opening += (_, _) => RefreshCheck();
+        item.Click += (_, _) =>
+        {
+            try { startup.SetEnabled(!item.Checked); }
+            catch (Exception ex) { _log.Add("Could not change Windows startup — " + ex.Message, AwayColor); }
+            RefreshCheck();
+        };
+        menu.Items.Add(item);
+    }
+
     void SetUpTray()
     {
         var menu = M3.Menu();
@@ -111,6 +146,7 @@ public sealed partial class MainForm : Form
         menu.Items.Add("Open See Me", null, (_, _) => RestoreFromTray());
         menu.Items.Add("Learn empty room (step away, 8 s)", null, (_, _) => RequestLearnEmpty());
         menu.Items.Add(new ToolStripSeparator());
+        AddStartupOption(menu);
         Option("Start camera in tray on launch", _prefs.StartCamera, v => _prefs.StartCamera = v);
         Option("Save local photos on pause and resume", _prefs.EventPhotos, v => _savePhotos = _prefs.EventPhotos = v);
         Option("Mute sound when the lid closes", _prefs.MuteOnLidClose, v => _prefs.MuteOnLidClose = v);
@@ -131,6 +167,7 @@ public sealed partial class MainForm : Form
     internal void RestoreFromTray()
     {
         if (InvokeRequired) { BeginInvoke(RestoreFromTray); return; }
+        ShowInTaskbar = true;
         Show();
         _uiVisible = true;
         WindowState = FormWindowState.Normal;
