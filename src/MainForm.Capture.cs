@@ -7,8 +7,6 @@ namespace SeeMe;
 public sealed partial class MainForm
 {
 
-    const int ConfirmMs = 250;        // how often to look while we are not sure you are gone
-    const int ConfirmLooks = MediaPolicy.AbsentMs / ConfirmMs + 4;   // how long that quick looking lasts
     volatile int _absentLooks;        // consecutive looks with nobody in them (0 = you're here)
 
     const int VisibleMs = 1000;       // 1 fps with the window on screen
@@ -22,8 +20,6 @@ public sealed partial class MainForm
     int FaceFreshMs => _periodMs * 2 + 600;
     int BodyFreshMs => _periodMs * 2 + 350;
 
-    const float BodyAcquire = 0.30f;
-    const float BodyMaintain = 0.15f;
     const double OccupiedFrac = 0.12;
     const double RelearnStillMs = 5000;
     const double StillMotionFrac = 0.015;   // measured empty-room noise peaks ≈ 0.011
@@ -54,10 +50,6 @@ public sealed partial class MainForm
     DateTime _lastBody = DateTime.MinValue;   // last presence hit (YOLO body OR occupancy) — drives media
     DateTime _lastYolo = DateTime.MinValue;   // last YOLO-only body hit (used to judge "scene empty")
     volatile bool _occupied;          // background-difference occupancy this frame
-    volatile float _faceMaxConf;      // highest plausible DNN face confidence in the last frame
-    const float FaceConf = 0.60f;
-    const float FaceMaxH = 0.6f;
-    bool _faceNative = true;          // face DNN at the frame's aspect (false = legacy 300×300)
     volatile float _yaw, _pitch, _roll, _fps;
     DateTime _lastFace = DateTime.MinValue;
     DateTime _lastRealFace = DateTime.MinValue;   // last *actual* detection (not hold-bridged)
@@ -110,9 +102,12 @@ public sealed partial class MainForm
         using var frame = new Mat();
         using var small = new Mat();
         using var gray = new Mat();
-        using var ycrcb = new Mat();
-        using var luminance = new Mat();
-        using var normSmall = new Mat();
+        var detector = _models!.Presence;
+        using var detection = new DetectionFrame(detector.Faces, detector.People);
+        var schedule = new CaptureSchedule(_hiddenMs, _visibleMs);
+        bool previousFull = false;
+        string? lastBackend = null;
+        float faceMax = 0;
         using var clahe = Cv2.CreateCLAHE(2.0, new OpenCvSharp.Size(8, 8));
         // background-difference occupancy buffers ("is the chair occupied vs empty")
         using var occGray = new Mat();
@@ -155,9 +150,8 @@ public sealed partial class MainForm
         while (!token.IsCancellationRequested && _running)
         {
             bool full = _uiVisible;
-            bool confirming = !full && _absentLooks > 0 && _absentLooks <= ConfirmLooks;
-            int period = full ? _visibleMs : confirming ? ConfirmMs : _hiddenMs;
-            _periodMs = period;
+            var (period, freshnessPeriod, confirming) = schedule.Next(full, _absentLooks);
+            _periodMs = freshnessPeriod;
             bool slow = period >= 500;    // a look a second: every detector can run on every look
 
             int wantThreads = confirming || !slow ? 4 : 1;
@@ -207,7 +201,7 @@ public sealed partial class MainForm
             if (!oldBlur.Empty() && oldBlur.Height != detH)
             {
                 haveOld = haveSnap = haveNetBlur = false;
-                lastFaces = [];
+                lastFaces = persons = [];
                 lastHadBody = false;
             }
             Cv2.Resize(frame, small, new OpenCvSharp.Size(detW, detH));
@@ -237,42 +231,43 @@ public sealed partial class MainForm
                 return Cv2.CountNonZero(occDiff) / (double)(occDiff.Rows * occDiff.Cols);
             }
 
-            bool runNets = !covered && (full || confirming || !haveNetBlur
-                        || Environment.TickCount64 - lastNetRun >= NetMaxIdleMs
-                        || Frac(occBlur, netBlur, 26) > NetSameFrac);
+            bool changed = !covered && !full && !confirming && haveNetBlur &&
+                Frac(occBlur, netBlur, 26) > NetSameFrac;
+            bool force = !haveNetBlur || full != previousFull || Environment.TickCount64 - lastNetRun >= NetMaxIdleMs;
+            previousFull = full;
+            bool runNets = !covered && (force || full || confirming || changed);
 
             Rect[] faces = lastFaces;
             if (runNets)
             {
-                Cv2.CvtColor(small, ycrcb, ColorConversionCodes.BGR2YCrCb);
-                Cv2.ExtractChannel(ycrcb, luminance, 0);
-                clahe.Apply(luminance, luminance);
-                Cv2.InsertChannel(luminance, ycrcb, 0);
-                Cv2.CvtColor(ycrcb, normSmall, ColorConversionCodes.YCrCb2BGR);
-
-                // DNN face detector (ResNet-10 SSD) on the normalised frame
-                faces = DetectFacesDnn(normSmall, detW, detH);
+                detection.Analyze(small, force);
+                faces = detection.Faces.Boxes;
+                faceMax = detection.Faces.Score;
 
                 bool bodyHit = false;
                 if (full ? pFrame++ % (slow ? 1 : 3) == 0 : faces.Length == 0)
                 {
-                    persons = DetectPersons(small, detW, detH, out float bodyMax);
-                    if (persons.Length == 0 || bodyMax < BodyAcquire)
-                    {
-                        var p2 = DetectPersons(normSmall, detW, detH, out float m2);
-                        if (m2 > bodyMax) { bodyMax = m2; if (p2.Length > 0) persons = p2; }
-                    }
-                    lastBodyMax = bodyMax;
-
+                    var body = detection.People();
+                    persons = body.Boxes;
+                    lastBodyMax = body.Score;
                     bool recent = (DateTime.UtcNow - _lastYolo).TotalMilliseconds < 2500;
-                    bool bodyNow = bodyMax >= BodyAcquire || (recent && bodyMax >= BodyMaintain);
+                    bool bodyNow = PresenceDetector.Level(body.Score) >= (recent ? 1 : 2);
                     if (bodyNow) { _lastYolo = _lastBody = DateTime.UtcNow; bodyHit = true; }
                     else persons = Array.Empty<Rect>();
                 }
                 else if (!full) persons = Array.Empty<Rect>();
 
-                occBlur.CopyTo(netBlur); haveNetBlur = true;
-                lastNetRun = Environment.TickCount64;
+                if (detection.RanInference)
+                {
+                    occBlur.CopyTo(netBlur); haveNetBlur = true;
+                    lastNetRun = Environment.TickCount64;
+                    string backend = $"Face · {detector.FaceBackend}   Body · {detector.PersonBackend}";
+                    if (backend != lastBackend)
+                    {
+                        lastBackend = backend;
+                        try { BeginInvoke(() => _log.Add(backend, Accent)); } catch (InvalidOperationException) { }
+                    }
+                }
                 lastFaces = faces; lastHadBody = bodyHit;
             }
             else if (lastHadBody) _lastYolo = _lastBody = DateTime.UtcNow;   // same picture, same body
@@ -328,6 +323,7 @@ public sealed partial class MainForm
 
             if (faces.Length > 0 || lastHadBody || _occupied) _absentLooks = 0;
             else if (_absentLooks < 10000) _absentLooks++;
+            schedule.Observe(full, covered, _absentLooks, changed);
 
             // hand-gesture detection — a UI readout only, so skip it entirely in the tray
             if (!full || covered) { gesture = Gesture.None; _handSeen = false; }
@@ -487,7 +483,7 @@ public sealed partial class MainForm
                     var nd = DateTime.UtcNow;
                     bool pd = (nd - _lastRealFace).TotalMilliseconds < FaceFreshMs
                            || (nd - _lastBody).TotalMilliseconds < BodyFreshMs;
-                    dbg.WriteLine($"{DateTime.Now:HH:mm:ss.fff},{_faceMaxConf:0.00},{faces.Length},{lastBodyMax:0.00},{(runNets ? 1 : 0)},{occupancy},{(pd ? 1 : 0)},{text},{Environment.TickCount64 - t0},{_absentLooks},{period},{lensDetail:0.00}");
+                    dbg.WriteLine($"{DateTime.Now:HH:mm:ss.fff},{faceMax:0.00},{faces.Length},{lastBodyMax:0.00},{(runNets && detection.RanInference ? 1 : 0)},{occupancy},{(pd ? 1 : 0)},{text},{Environment.TickCount64 - t0},{_absentLooks},{period},{lensDetail:0.00}");
                 }
                 catch { }
 

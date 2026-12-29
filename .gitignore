@@ -7,6 +7,8 @@ snaps/
 *.jpeg
 empty_ref.png
 *.onnx
+!src/Graphs/face.onnx
+!src/Graphs/person.onnx
 *.weights
 *.caffemodel
 *.tmp

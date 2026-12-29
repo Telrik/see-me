@@ -14,6 +14,7 @@ See Me uses `%LOCALAPPDATA%\SeeMe` for the current Windows account.
 | --- | --- |
 | `settings.json` | You change a preference. |
 | [Detection models](src/Models.cs) | You start detection. Missing or invalid files are fetched again. |
+| Temporary .onnx files | During initialization, ONNX Runtime reads network layouts beside the verified model files. These layouts contain no camera frames. See Me removes the temporary files after loading. |
 | `empty_ref.png` | You choose **Learn empty room**. This is a blurred grayscale image and may still reveal room details. |
 | `snaps\*.jpg` | You explicitly enable event photos and See Me pauses or resumes media. These may show faces, other people, or your surroundings. |
 | `diagnostics.csv` | You enable diagnostic logging with `SEE_ME_LOG=1`. This file includes timestamps, detection statistics and state labels. |
@@ -25,6 +26,8 @@ Event photos and diagnostic logs have no automatic expiry. Turning the options o
 ## Network and Windows controls
 
 The app contacts GitHub, its content hosts and Hugging Face to fetch models. The providers receive ordinary download requests, including your IP address. Each model is checked against its expected size and SHA-256 digest before use. Verified local models work offline.
+
+See Me disables ONNX Runtime telemetry before starting inference. Windows and device drivers have their own diagnostic settings. See the [Microsoft privacy statement](https://privacy.microsoft.com/privacystatement).
 
 Media control uses Windows media sessions. The optional shortcut and corner-click action minimize windows on the primary display. The corner action listens for the left button in the taskbar corner. Mouse positions and keystrokes are not logged.
 

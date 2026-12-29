@@ -9,16 +9,19 @@ internal sealed class ModelStore(string directory, HttpClient client)
 {
     public static readonly ModelStore Default = new(AppPaths.Data, new HttpClient { Timeout = TimeSpan.FromMinutes(3) });
 
+    public static async Task<bool> IsVerifiedAsync(string path, Model model, CancellationToken token)
+    {
+        if (!File.Exists(path) || new FileInfo(path).Length != model.Bytes) return false;
+        await using var existing = File.OpenRead(path);
+        var hash = await SHA256.HashDataAsync(existing, token).ConfigureAwait(false);
+        return Convert.ToHexString(hash) == model.Sha256;
+    }
+
     public async Task<string> EnsureAsync(Model model, CancellationToken token)
     {
         Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, model.File);
-        if (File.Exists(path) && new FileInfo(path).Length == model.Bytes)
-        {
-            await using var existing = File.OpenRead(path);
-            var hash = await SHA256.HashDataAsync(existing, token).ConfigureAwait(false);
-            if (Convert.ToHexString(hash) == model.Sha256) return path;
-        }
+        if (await IsVerifiedAsync(path, model, token).ConfigureAwait(false)) return path;
 
         var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try

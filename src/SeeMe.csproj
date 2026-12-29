@@ -20,7 +20,7 @@
     <RepositoryUrl>https://github.com/Telrik/see-me</RepositoryUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Copyright>Copyright (c) 2026 See Me contributors</Copyright>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Description>Pause media when you step away and resume when you return.</Description>
     <SelfContained>true</SelfContained>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
@@ -32,6 +32,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.24.4" />
     <PackageReference Include="OpenCvSharp4" Version="4.10.0.20241108" />
     <PackageReference Include="OpenCvSharp4.runtime.win" Version="4.10.0.20241108" />
     <PackageReference Include="OpenCvSharp4.Extensions" Version="4.10.0.20241108" />
@@ -40,6 +41,7 @@
   <ItemGroup>
     <!-- built into the exe, so nothing has to sit next to it -->
     <EmbeddedResource Include="see-me.ico" LogicalName="see-me.ico" />
+    <EmbeddedResource Include="Graphs\*.onnx" LogicalName="SeeMe.Graphs.%(Filename)%(Extension)" />
     <EmbeddedResource Include="MaterialIcons-Regular.ttf" LogicalName="MaterialIcons-Regular.ttf" />
   </ItemGroup>
 
@@ -51,10 +53,13 @@
 
   <!-- Camera input uses Media Foundation or DirectShow. Do not ship the
        optional FFmpeg file and network video backend. -->
-  <Target Name="RemoveUnusedVideoBackend" AfterTargets="PrepareForBundle">
+  <Target Name="RemoveUnusedBinaries" AfterTargets="PrepareForBundle">
     <ItemGroup>
       <FilesToBundle Remove="@(FilesToBundle)"
-          Condition="$([System.String]::Copy('%(FilesToBundle.Filename)').StartsWith('opencv_videoio_ffmpeg'))" />
+          Condition="$([System.String]::Copy('%(FilesToBundle.Filename)').StartsWith('opencv_videoio_ffmpeg'))
+            Or '%(FilesToBundle.Filename)' == 'DirectML.Debug'
+            Or '%(FilesToBundle.Extension)' == '.lib'
+            Or '%(FilesToBundle.Extension)' == '.pdb'" />
     </ItemGroup>
   </Target>
 </Project>

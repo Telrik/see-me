@@ -1,5 +1,12 @@
 # Release notes
 
+## 1.1.0
+
+- Run face and person detection on a DirectML adapter through ONNX Runtime. Both detectors keep the original weights, input sizes and decision thresholds.
+- Check the first prediction, periodic samples and borderline scores against OpenCV. If an adapter fails or disagrees, the affected detector uses OpenCV for the rest of the session.
+- Reuse results for identical frames and briefly sample more often when movement returns to an empty room. The pause and resume delays stay the same.
+- Show the active backend for each detector in Activity. An offline self-test can now exercise both detectors inside the published executable.
+
 ## 1.0.0
 
 First public Windows release of See Me, previously called ARGUS.

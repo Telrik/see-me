@@ -40,6 +40,10 @@
 
 The dashboard also shows head direction and hand gestures. In the tray, See Me skips these visual effects and avoids rendering unused previews. It periodically checks the scene again even when nothing has moved.
 
+## Hardware acceleration
+
+See Me tries DirectML for face and person detection. The **Activity** log shows which backend each detector uses. On unsupported hardware or a failed accuracy check, that detector switches to OpenCV. Both paths use the same model files and resolution. You can [select a different adapter or force CPU processing](docs/development.md#optional-settings-for-developers).
+
 ## Controls and privacy
 
 The camera starts **off** on first launch. Right-click the tray icon to enable any of these optional features.

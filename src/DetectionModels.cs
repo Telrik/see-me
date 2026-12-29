@@ -6,6 +6,7 @@ namespace SeeMe;
 
 internal sealed class DetectionModels : IDisposable
 {
+    public PresenceDetector Presence { get; private set; } = null!;
     public Net Face { get; private set; } = null!;
     public Net Person { get; private set; } = null!;
     public Net Hand { get; private set; } = null!;
@@ -33,7 +34,11 @@ internal sealed class DetectionModels : IDisposable
             result.Person = CvDnn.ReadNetFromDarknet(PathFor(Models.PersonCfg), PathFor(Models.PersonWeights))
                 ?? throw new InvalidDataException("Person model unavailable.");
             result.PersonOutputs = Outputs(result.Person);
-            if (int.TryParse(Environment.GetEnvironmentVariable("SEE_ME_GPU"), out int gpu) && gpu > 0)
+            var mode = Environment.GetEnvironmentVariable("SEE_ME_INFERENCE");
+            var legacy = Environment.GetEnvironmentVariable("SEE_ME_GPU");
+            var device = PresenceDetector.SelectDevice(mode, Environment.GetEnvironmentVariable("SEE_ME_DML_DEVICE"), legacy);
+            result.Presence = new(result, directory, device);
+            if (string.IsNullOrEmpty(mode) && int.TryParse(legacy, out int gpu) && gpu > 0)
             {
                 foreach (var net in new[] { result.Face, result.Person })
                 {
@@ -57,6 +62,7 @@ internal sealed class DetectionModels : IDisposable
 
     public void Dispose()
     {
+        Presence?.Dispose();
         Facemark?.Dispose();
         Profile?.Dispose();
         Pose?.Dispose();

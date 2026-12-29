@@ -8,7 +8,7 @@ Set-Location see-me
 .\scripts\build.ps1
 ```
 
-The script restores locked NuGet packages, runs the tests, publishes a self-contained Windows executable and checks that it can load the embedded resources and OpenCV. It writes `artifacts\win-x64\see-me.exe` and `see-me.exe.sha256`. The program extracts its native OpenCV library into the .NET bundle cache on first launch.
+The script restores locked NuGet packages, runs the tests, publishes a self-contained Windows executable and checks that it can load the embedded resources and OpenCV. It writes `artifacts\win-x64\see-me.exe` and `see-me.exe.sha256`. The program extracts its native OpenCV, DirectML and ONNX Runtime libraries into the .NET bundle cache on first launch.
 
 ### Testing
 
@@ -25,7 +25,7 @@ dotnet test tests\SeeMe.Tests.csproj -c Release --filter DashboardRenders
 Remove-Item Env:\SEE_ME_SCREENSHOT
 ```
 
-By default one integration test is skipped. With `-WithModels`, it checks all nine model files, loads the OpenCV detectors and runs the neural networks on generated input. The test suite does not need a camera, a logged-in media player or a laptop lid. The Windows workflow can also run this check manually with **with_models** enabled.
+By default one integration test is skipped. With `-WithModels`, it checks all nine model files, loads the OpenCV detectors and runs the neural networks on generated input. It also runs both ONNX graphs on the CPU and checks that the published executable can process a synthetic frame from the verified model cache. Set `SEE_ME_INFERENCE=directml` before the build to require the DirectML tests on a compatible machine. The test suite does not need a camera, a logged-in media player or a laptop lid. The Windows workflow can also run this check manually with **with_models** enabled.
 
 For a hardware check, test pause and resume in a player that exposes Windows media controls. Verify manual pause, camera switching, laptop lid recovery, and stopping from the main window. Check the activity log after disconnecting and reconnecting the webcam.
 
@@ -41,6 +41,24 @@ For a hardware check, test pause and resume in a player that exposes Windows med
 
 The capture worker owns the native camera handles and releases them after its loop exits. A new session waits for cleanup. Only one preview bitmap can be waiting for the UI. In the tray, the default path skips preview conversion, pose estimation and gesture detection. Shorter sampling intervals confirm a possible absence.
 
+### Inference and fallback
+
+The [presence detector](../src/PresenceDetector.cs) keeps the BGR face input at 640 pixels wide and the RGB person input at 416 × 416 after letterboxing. It reads FP32 weights directly from the original Caffe and Darknet files. The [SSD decoder](../src/FaceInference.cs) uses OpenCV for prior boxes and non-maximum suppression. The [YOLO decoder](../src/PersonInference.cs) keeps the original Region score calculation.
+
+The [guard](../src/InferenceGuard.cs) checks the first result and repeats the check every 120 runs or sooner near a decision boundary. It uses the original OpenCV result on those frames. A different detection level, a different box count, a coordinate difference over one pixel or a score difference over 0.001 disables acceleration for that detector until restart.
+
+The [frame cache](../src/DetectionFrame.cs) reuses network results for byte-identical images. The existing low-motion filter in tray mode still refreshes after five seconds. Movement after an extended absence triggers up to four extra looks at 250 ms intervals. Media decisions keep the original pause and resume timers.
+
+### Rebuilding the network layouts
+
+The two small files in `src/Graphs` are embedded into the app. Their external tensor offsets depend on the exact models in `src/Models.cs`. Regenerate them only when maintaining the graphs. A normal build needs no Python installation. In a separate Python environment with a populated test cache, run
+
+```powershell
+python -m pip install onnx==1.19.1 opencv-python-headless==4.10.0.84
+python scripts/export_graphs.py artifacts/test-models
+git diff --stat -- src/Graphs
+```
+
 ### Optional settings for developers
 
 Set environment variables before launching the executable. The application uses its own defaults if no overrides are set.
@@ -51,7 +69,9 @@ Set environment variables before launching the executable. The application uses 
 | `SEE_ME_CAM_W`, `SEE_ME_CAM_H` | Preferred camera size, normally 1280 × 720. |
 | `SEE_ME_CAM_FPS` | Request a specific frame rate from the DirectShow fallback. |
 | `SEE_ME_CAM_YUY2=1` | Leave the fallback camera format at the driver default instead of requesting MJPEG. |
-| `SEE_ME_GPU=1` or `2` | Request OpenCL or OpenCL FP16 for face and body detection. Device support varies. |
+| `SEE_ME_INFERENCE` | `directml` (default), `onnx-cpu` for the CPU provider, or `opencv` for the original implementation. |
+| `SEE_ME_DML_DEVICE` | DirectML adapter index, normally 0. The Activity log shows which backend is in use. |
+| `SEE_ME_GPU=1` or `2` | Legacy override when SEE_ME_INFERENCE is unset. Request OpenCL or OpenCL FP16 for face and body detection. Device support varies. |
 | `SEE_ME_LOG=1` | Write local diagnostics. See [Privacy](../PRIVACY.md) before sharing anything. |
 
 When updating models, verify the upstream file and update its byte count and SHA-256 digest in `Models.cs`. Run the integration test with an empty test cache before publishing.
