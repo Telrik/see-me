@@ -140,12 +140,26 @@ public sealed partial class MainForm
         catch { return ("no media", false); }
     }
 
-    void UpdateMediaControl(bool present, bool playing, DateTime now)
+    void PostMediaSample(CancellationToken token, long capturedAt, bool? present)
     {
-        if (_mediaBusy || Environment.TickCount64 < _retryAfter) return;
-        var last = _lastRealFace > _lastBody ? _lastRealFace : _lastBody;
-        var action = _policy.Observe(Environment.TickCount64, _autoMedia.Checked && _running && !_camDown,
-            present, _absentLooks, (now - last).TotalMilliseconds, playing);
+        if (token.IsCancellationRequested) return;
+        try
+        {
+            BeginInvoke(() =>
+            {
+                if (token.IsCancellationRequested || IsDisposed || !_running || !_autoMedia.Checked) return;
+                UpdateMediaControl(capturedAt, present);
+            });
+        }
+        catch (InvalidOperationException) { } // window closed while the worker was finishing
+    }
+
+    void UpdateMediaControl(long capturedAt, bool? present)
+    {
+        long now = Environment.TickCount64;
+        if (_mediaBusy || now < _retryAfter) return;
+        bool available = present.HasValue && !_camDown && now - capturedAt <= MediaPolicy.MaxSampleGapMs;
+        var action = _policy.Observe(capturedAt, available, present == true, MediaStatus().playing);
         if (!_policy.Paused && action == MediaAction.None) _pausedSession = null;
         switch (action)
         {

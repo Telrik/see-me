@@ -132,6 +132,17 @@ public sealed class InferenceTests
     }
 
     [Fact]
+    public void PlaybackAndReturnUseFastPresenceChecksInTheTrayAndWindow()
+    {
+        var schedule = new CaptureSchedule(1000, 750);
+        Assert.Equal((250, 250, true), schedule.Next(false, 0, watchMedia: true));
+        Assert.Equal((250, 250, true), schedule.Next(true, 20, watchMedia: true));
+        Assert.Equal((1000, 1000, false), schedule.Next(false, 0));
+        Assert.Equal((750, 750, false), schedule.Next(true, 0));
+        Assert.Equal(100, new CaptureSchedule(100, 750).Next(false, 0, watchMedia: true).Period);
+    }
+
+    [Fact]
     public void MotionBurstIsBoundedAndPreservesTheFreshnessWindow()
     {
         var schedule = new CaptureSchedule(1000, 750);

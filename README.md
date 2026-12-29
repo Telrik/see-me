@@ -31,12 +31,12 @@
 | What happens | What See Me does |
 | --- | --- |
 | You start with an empty chair | Waits until it has detected someone at least once. |
-| You glance away or cover your face | Checks for a body and brief detection dropouts before deciding you left. |
-| You leave while media is playing | Waits at least 3 seconds and 3 consecutive misses, then requests pause. |
-| You return | Waits for 2 seconds of continuous presence before resuming a session it paused. |
+| You glance away or hide your face | Checks for a body before treating the frame as empty. |
+| You leave while media is playing | Requests pause on the first valid frame with neither a face nor a body. |
+| You return | Requires at least 4 continuous seconds of presence before resuming a session it paused. An empty frame or camera interruption restarts the count. |
 | The camera disconnects | Suspends playback decisions while the stream is unavailable. |
 
-**Learn empty room** gives you eight seconds to leave the frame. It stores a blurred grayscale reference to help distinguish an occupied seat from the background. You can skip this step.
+**Learn empty room** gives you eight seconds to leave the frame. It stores a blurred grayscale reference for the dashboard. Playback uses fresh face and body checks independently of the dashboard's visual smoothing.
 
 The dashboard also shows head direction and hand gestures. In the tray, See Me skips these visual effects and avoids rendering unused previews. It periodically checks the scene again even when nothing has moved.
 

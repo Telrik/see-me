@@ -12,12 +12,12 @@ public sealed partial class MainForm
     const int VisibleMs = 1000;       // 1 fps with the window on screen
     const int HiddenMs = 1000;        // 1 fps in the tray
     volatile bool _uiVisible;         // window actually on screen (set by the UI timer)
+    volatile bool _watchMedia;        // playing or confirming a return
     volatile int _periodMs = HiddenMs;
     static int FramePeriod(string key, int fallback) =>
         int.TryParse(Environment.GetEnvironmentVariable(key), out int ms) ? Math.Clamp(ms, 50, 5000) : fallback;
     readonly int _hiddenMs = FramePeriod("SEE_ME_HIDDEN_MS", HiddenMs);
     readonly int _visibleMs = FramePeriod("SEE_ME_VISIBLE_MS", VisibleMs);
-    int FaceFreshMs => _periodMs * 2 + 600;
     int BodyFreshMs => _periodMs * 2 + 350;
 
     const double OccupiedFrac = 0.12;
@@ -47,7 +47,7 @@ public sealed partial class MainForm
     volatile bool _mouthOpen;
     volatile int _gesture;            // current hand gesture (0 none,1 fist,2 V,3 open)
     volatile bool _handSeen;          // YOLO found a hand this frame
-    DateTime _lastBody = DateTime.MinValue;   // last presence hit (YOLO body OR occupancy) — drives media
+    DateTime _lastBody = DateTime.MinValue;   // includes occupancy for the dashboard only
     DateTime _lastYolo = DateTime.MinValue;   // last YOLO-only body hit (used to judge "scene empty")
     volatile bool _occupied;          // background-difference occupancy this frame
     volatile float _yaw, _pitch, _roll, _fps;
@@ -142,7 +142,7 @@ public sealed partial class MainForm
         using var netBlur = new Mat();   // the view the last time the nets actually ran
         using var tiny = new Mat();      // 80×45 grey + its Laplacian: the covered-lens test
         using var tinyLap = new Mat();
-        bool covered = false;
+        bool covered = false, readFailed = false;
         bool haveNetBlur = false, lastHadBody = false;
         long lastNetRun = 0;
         Rect[] lastFaces = Array.Empty<Rect>();
@@ -151,7 +151,7 @@ public sealed partial class MainForm
         {
             bool full = _uiVisible;
             models.ReleaseIdle(full, Environment.TickCount64);
-            var (period, freshnessPeriod, confirming) = schedule.Next(full, _absentLooks);
+            var (period, freshnessPeriod, confirming) = schedule.Next(full, _absentLooks, _watchMedia);
             _periodMs = freshnessPeriod;
             bool slow = period >= 500;    // a look a second: every detector can run on every look
 
@@ -175,6 +175,8 @@ public sealed partial class MainForm
                 : capture!.Grab() && capture.Retrieve(frame) && !frame.Empty();
             if (!got)
             {
+                if (!readFailed) PostMediaSample(token, Environment.TickCount64, null);
+                readFailed = true;
                 // MjpgCamera reopens a dead stream by itself; just say so, once
                 if (mjpg != null && !_camDown && mjpg.Down)
                 {
@@ -185,6 +187,7 @@ public sealed partial class MainForm
                 Thread.Sleep(15);
                 continue;
             }
+            readFailed = false;
             if (_camDown)
             {
                 _camDown = false;
@@ -246,7 +249,9 @@ public sealed partial class MainForm
                 faceMax = detection.Faces.Score;
 
                 bool bodyHit = false;
-                if (full ? pFrame++ % (slow ? 1 : 3) == 0 : faces.Length == 0)
+                // Always check the body before reporting an empty frame, even
+                // when the dashboard would otherwise skip drawing body boxes.
+                if (faces.Length == 0 || (full && pFrame++ % (slow ? 1 : 3) == 0))
                 {
                     var body = detection.People();
                     persons = body.Boxes;
@@ -272,6 +277,10 @@ public sealed partial class MainForm
                 lastFaces = faces; lastHadBody = bodyHit;
             }
             else if (lastHadBody) _lastYolo = _lastBody = DateTime.UtcNow;   // same picture, same body
+            // UI holds, the room reference and skipped inferences are not
+            // fresh evidence of a person. Report before doing visual effects.
+            bool detected = faces.Length > 0 || lastHadBody;
+            if (runNets || covered) PostMediaSample(token, lastShot, detected);
             if (full)
                 foreach (var pb in persons)   // faint cyan body box (visual)
                     Cv2.Rectangle(frame, Scale(pb, scale), new Scalar(200, 180, 60), 1);
@@ -481,10 +490,7 @@ public sealed partial class MainForm
             if (dbg != null)
                 try
                 {
-                    var nd = DateTime.UtcNow;
-                    bool pd = (nd - _lastRealFace).TotalMilliseconds < FaceFreshMs
-                           || (nd - _lastBody).TotalMilliseconds < BodyFreshMs;
-                    dbg.WriteLine($"{DateTime.Now:HH:mm:ss.fff},{faceMax:0.00},{faces.Length},{lastBodyMax:0.00},{(runNets && detection.RanInference ? 1 : 0)},{occupancy},{(pd ? 1 : 0)},{text},{Environment.TickCount64 - t0},{_absentLooks},{period},{lensDetail:0.00}");
+                    dbg.WriteLine($"{DateTime.Now:HH:mm:ss.fff},{faceMax:0.00},{faces.Length},{lastBodyMax:0.00},{(runNets && detection.RanInference ? 1 : 0)},{occupancy},{(detected ? 1 : 0)},{text},{Environment.TickCount64 - t0},{_absentLooks},{period},{lensDetail:0.00}");
                 }
                 catch { }
 

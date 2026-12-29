@@ -141,6 +141,7 @@ public sealed partial class MainForm
     void StopCapture()
     {
         _running = false;
+        _watchMedia = false;
         if (_cts is { } session && _worker is { } worker)
         {
             _cts = null;

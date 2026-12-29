@@ -39,7 +39,9 @@ For a hardware check, test pause and resume in a player that exposes Windows med
 | Model checks and downloads | [Model list](../src/Models.cs), [Model store](../src/ModelStore.cs) |
 | Media timing and Windows integration | [Media policy](../src/MediaPolicy.cs), [Media sessions](../src/MainForm.Media.cs), [Laptop lid](../src/MainForm.Lid.cs) |
 
-The capture worker owns the native camera handles and releases them after its loop exits. A new session waits for cleanup. Only one preview bitmap can be waiting for the UI. In the tray, the default path skips preview conversion, pose estimation and gesture detection. Shorter sampling intervals confirm a possible absence.
+The capture worker owns the native camera handles and releases them after its loop exits. A new session waits for cleanup. Only one preview bitmap can be waiting for the UI. In the tray, the default path skips preview conversion, pose estimation and gesture detection.
+
+During playback and return confirmation, the worker targets a sample every 250 ms or the configured interval if shorter. Every empty face result gets a body check. A valid empty sample pauses active playback once the camera has seen a person. Resume requires positive samples spanning at least 4 seconds on the monotonic clock. An empty sample, failed read, camera switch or gap over 1 second resets the streak. Preview holds and background occupancy never advance the media timer.
 
 ### Inference and fallback
 
@@ -49,7 +51,7 @@ The [guard](../src/InferenceGuard.cs) checks the first result and repeats the ch
 
 The capture worker owns the [detection models](../src/DetectionModels.cs). It loads hand, pose, face landmark and side-profile models on first use and releases them when the dashboard is hidden. After two seconds without a reference check, an accelerated detector drops its OpenCV network. The next check reloads it from the local model cache. OpenCV fallback and CPU-only detection keep active networks resident. Stopping the camera disposes all detector sessions before another capture worker starts.
 
-The [frame cache](../src/DetectionFrame.cs) reuses network results for byte-identical images. The existing low-motion filter in tray mode still refreshes after five seconds. Movement after an extended absence triggers up to four extra looks at 250 ms intervals. Media decisions keep the original pause and resume timers.
+The [frame cache](../src/DetectionFrame.cs) reuses network results for byte-identical images. Outside active playback and return confirmation, the low-motion filter in tray mode refreshes after five seconds. Movement after an extended absence triggers up to four extra looks at 250 ms intervals.
 
 ### Rebuilding the network layouts
 

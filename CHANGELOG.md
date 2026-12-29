@@ -1,5 +1,10 @@
 # Release notes
 
+## 1.1.3
+
+- Pause on the first valid frame without a face or body after someone has been seen. Check about four times per second while playing.
+- Resume only after at least four seconds of uninterrupted presence. An empty frame or camera interruption restarts the wait.
+
 ## 1.1.2
 
 - Load gesture, side-profile and landmark models only when the dashboard needs them. Returning to the tray releases them.

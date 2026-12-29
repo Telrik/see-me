@@ -2,16 +2,18 @@ namespace SeeMe;
 
 internal enum MediaAction { None, Pause, Resume }
 
-// Decisions run on the UI thread. Time and playback state are supplied by the caller.
+// One observation per camera sample. The UI refresh timer never advances a visit.
 internal sealed class MediaPolicy
 {
-    public const int AbsentMs = 3000;
-    const int ResumeMs = 2000;
+    const int ResumeMs = 4000;
+    public const int MaxSampleGapMs = 1000;
     bool _seen;
     long? _returnedAt;
+    long _lastReturnSample;
     public bool Paused { get; private set; }
+    public bool ConfirmingReturn => _returnedAt.HasValue;
 
-    public MediaAction Observe(long now, bool available, bool present, int misses, double unseenMs, bool playing)
+    public MediaAction Observe(long now, bool available, bool present, bool playing)
     {
         if (!available)
         {
@@ -29,13 +31,15 @@ internal sealed class MediaPolicy
         {
             _seen = true;
             if (!Paused) return MediaAction.None;
-            _returnedAt ??= now;
+            if (_returnedAt == null || now - _lastReturnSample > MaxSampleGapMs || now < _lastReturnSample)
+                _returnedAt = now;
+            _lastReturnSample = now;
             if (now - _returnedAt.Value < ResumeMs) return MediaAction.None;
             ResetPause();
             return MediaAction.Resume;
         }
         _returnedAt = null;
-        if (!_seen || Paused || misses < 3 || unseenMs < AbsentMs || !playing) return MediaAction.None;
+        if (!_seen || Paused || !playing) return MediaAction.None;
         MarkPaused();
         return MediaAction.Pause;
     }

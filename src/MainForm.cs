@@ -237,7 +237,7 @@ public sealed partial class MainForm : Form
 
     void RefreshStatus()
     {
-        // the capture loop watches this: hidden → 1 fps and presence-only work
+        // The capture loop skips visual effects when hidden.
         _uiVisible = Visible && WindowState != FormWindowState.Minimized;
 
         // generous grace so a brief occlusion (scratching, hand near face) isn't "left"
@@ -261,16 +261,10 @@ public sealed partial class MainForm : Form
             _log.Add(_stateText, Color.FromArgb(_stateArgb));
         }
 
-        // media control keys off REAL detection only (face OR full body — not the
-        // hand/hold fallbacks), so a false "present" can't stop it from pausing when you
-        // actually leave, yet a covered/turned face no longer counts as "gone".
         var nowUtc = DateTime.UtcNow;
-        bool present = _running && (
-            (nowUtc - _lastRealFace).TotalMilliseconds < FaceFreshMs ||
-            (nowUtc - _lastBody).TotalMilliseconds < BodyFreshMs);   // + PauseAfterMs = leave→pause
         var (mtext, mplaying) = _running ? MediaStatus() : ("no media", false);
         if (mplaying) _lastPlayingUtc = nowUtc;
-        UpdateMediaControl(present, mplaying, nowUtc);
+        _watchMedia = _running && _autoMedia.Checked && (mplaying || _policy.ConfirmingReturn);
         if (!_uiVisible) return;
 
         float dy = _yaw * YawSign, dp = _pitch * PitchSign;
