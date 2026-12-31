@@ -48,14 +48,15 @@ See Me tries DirectML for face and person detection. The **Activity** log shows 
 
 **Start with Windows** is enabled by default. The first launch registers See Me to open in the tray when you sign in. Right-click the tray icon to turn it off. If you move the EXE, turn it off first and enable it again from the new location.
 
-The camera starts **off** on first launch. Right-click the tray icon to enable any of these optional features.
+**Mute sound when the lid closes** is on by default. See Me mutes active Windows playback devices when you close the laptop lid. When you reopen it, See Me restores sound only on devices it muted. This works even with the camera off. Right-click the tray icon to disable it. Updates preserve your saved choice.
+
+The camera starts **off** on first launch. You can enable these optional features from the tray.
 
 - Start the camera in the tray when you open See Me.
 - Save local JPEGs on automatic pause and resume.
-- Mute active playback devices when a laptop lid closes and restore them on reopen.
 - Minimize windows on the primary monitor with **Ctrl+Alt+D** or a click in its bottom-right corner.
 
-All four options are off by default. Closing the window hides it in the tray. Check [local storage and privacy](PRIVACY.md) for details.
+Closing the window hides it in the tray. Check [local storage and privacy](PRIVACY.md) for details.
 
 ## Compatibility
 

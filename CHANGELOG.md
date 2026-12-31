@@ -1,5 +1,9 @@
 # Release notes
 
+## 1.1.5
+
+- Enable **Mute sound when the lid closes** by default. See Me restores only the playback devices it muted. Saved choices, including an explicit opt-out, are preserved.
+
 ## 1.1.4
 
 - Wait for 1.5 seconds of continuous absence before pausing so brief obstructions do not interrupt playback. Resume still requires four continuous seconds in view.

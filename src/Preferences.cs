@@ -9,7 +9,7 @@ internal sealed class Preferences
     public bool EventPhotos { get; set; }
     public bool CornerClick { get; set; }
     public bool MinimizeShortcut { get; set; }
-    public bool MuteOnLidClose { get; set; }
+    public bool MuteOnLidClose { get; set; } = true;
 
     public static Preferences Load(string path)
     {

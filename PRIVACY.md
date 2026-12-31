@@ -6,6 +6,10 @@ See Me runs detection on your PC. It does not identify people by name, upload fr
 
 **Start with Windows** defaults to on for the current account. The first launch registers the quoted path to the EXE with the `--tray` argument as `SeeMe` in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. Turning it off in the tray removes this entry. The `StartupInitialized` marker under `HKCU\Software\SeeMe` keeps the default from being applied again. These registry settings are independent of camera permission and the data folder.
 
+## Laptop lid and sound
+
+**Mute sound when the lid closes** is on by default and works independently of the camera. See Me stores the identifiers of playback devices it muted in `lid_muted.txt` so it can restore them when the lid opens. You can turn the feature off in the tray menu. Updates preserve your saved choice.
+
 ## When the camera runs
 
 On first launch the window lists available cameras. **Start** opens the selected camera after the model files are ready. If you enable **Start camera in tray on launch**, opening See Me starts that process automatically. Minimizing or closing the window leaves it running in the tray. Use **Stop** or **Exit See Me** to release the camera.

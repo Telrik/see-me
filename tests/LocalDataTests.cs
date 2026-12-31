@@ -63,17 +63,45 @@ public sealed class LocalDataTests : IDisposable
     }
 
     [Fact]
-    public void MissingOrBrokenSettingsDoNotEnableCaptureOrSystemActions()
+    public void MissingOrBrokenSettingsEnableLidMuteAndKeepCaptureAndShortcutsOff()
     {
         var path = Path.Combine(folder.FullName, "settings.json");
-        Assert.False(Preferences.Load(path).EventPhotos);
+        var initial = Preferences.Load(path);
+        Assert.True(initial.MuteOnLidClose);
+        Assert.False(initial.EventPhotos || initial.StartCamera || initial.MinimizeShortcut || initial.CornerClick);
         File.WriteAllText(path, "{");
         var prefs = Preferences.Load(path);
-        Assert.False(prefs.EventPhotos || prefs.StartCamera || prefs.MinimizeShortcut || prefs.CornerClick || prefs.MuteOnLidClose);
+        Assert.True(prefs.MuteOnLidClose);
+        Assert.False(prefs.EventPhotos || prefs.StartCamera || prefs.MinimizeShortcut || prefs.CornerClick);
         prefs.MinimizeShortcut = true;
         prefs.Save(path);
         Assert.True(Preferences.Load(path).MinimizeShortcut);
         Assert.False(Preferences.Load(path).EventPhotos);
+    }
+
+    [Fact]
+    public void OlderSettingsWithoutLidMuteUseTheDefaultAndPreserveOtherOptions()
+    {
+        var path = Path.Combine(folder.FullName, "settings.json");
+        File.WriteAllText(path, """{"StartCamera":true,"AutoMedia":false}""");
+        var prefs = Preferences.Load(path);
+        Assert.True(prefs.MuteOnLidClose);
+        Assert.True(prefs.StartCamera);
+        Assert.False(prefs.AutoMedia);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SavedLidMuteChoiceSurvivesRestart(bool enabled)
+    {
+        var path = Path.Combine(folder.FullName, "settings.json");
+        new Preferences { MuteOnLidClose = enabled }.Save(path);
+        var prefs = Preferences.Load(path);
+        Assert.Equal(enabled, prefs.MuteOnLidClose);
+        prefs.EventPhotos = true;
+        prefs.Save(path);
+        Assert.Equal(enabled, Preferences.Load(path).MuteOnLidClose);
     }
 
     [Fact]
